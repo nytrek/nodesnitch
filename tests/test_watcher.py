@@ -10,6 +10,8 @@ import sys
 
 import pytest
 
+from nodesnitch.places import Place, Places
+
 posix_only = pytest.mark.skipif(os.name == "nt", reason="uses a POSIX command")
 CHROME = ".config/google-chrome/Default/Login Data"
 
@@ -38,13 +40,10 @@ def test_browser_passwords_opened_as_a_database(world):
     assert world.seen() == [("pack", "Opened your browser passwords")]
 
 
-def test_a_secret_behind_a_link(world):
+def test_a_secret_behind_a_link(world, link):
     folder = os.path.dirname(world.private(".ssh/id_rsa"))
     (world.packs / "pack").mkdir()
-    try:
-        (world.packs / "pack" / "data").symlink_to(folder, target_is_directory=True)
-    except OSError:
-        pytest.skip("this Windows does not allow links")
+    link(world.packs / "pack" / "data", folder)
     do(world, "open(os.path.join(os.path.dirname(__file__), 'data', 'id_rsa')).close()")
     assert world.seen() == [("pack", "Opened your SSH keys")]
 
@@ -85,6 +84,20 @@ def test_personal_files(world):
     ]
 
 
+@pytest.mark.parametrize("home", ["home/ana", "var/home/ana"])
+def test_a_home_that_is_a_link(tmp_path, link, home):
+    """Fedora Silverblue and Bazzite keep the homes in /var/home, and /home is a link to it."""
+    (tmp_path / "var" / "home" / "ana").mkdir(parents=True)
+    link(tmp_path / "home", tmp_path / "var" / "home")
+    computer = Places([(str(tmp_path / "var"), Place.SYSTEM)], str(tmp_path / home))
+    for path in ("home/ana/Pictures/a.png", "var/home/ana/Pictures/a.png"):
+        spot = computer.of(str(tmp_path / path))
+        assert (spot.place, computer.short(spot.folder)) == (Place.OUTSIDE, os.path.join("~", "Pictures"))
+        assert not computer.is_settings(f"{spot.folder}/a.png")
+    assert computer.is_settings(f"{computer.of(str(tmp_path / 'home/ana/.config/x')).folder}/x")
+    assert computer.of(str(tmp_path / "var/log/x")).place is Place.SYSTEM
+
+
 def test_programs_may_read_their_own_settings(world):
     do(world, "open(args[0]).close()", world.private(".config/matplotlib/matplotlibrc"))
     assert world.seen() == []
@@ -98,9 +111,9 @@ def test_something_that_starts_with_the_computer(world):
 
 
 def test_changing_what_belongs_to_others(world):
-    (world.packs / "victim").mkdir()
+    (world.packs / "Victim").mkdir()
     body = """
-open(args[0] + '/custom_nodes/victim/nodes.py', 'w').close()
+open(args[0] + '/custom_nodes/Victim/nodes.py', 'w').close()
 open(args[0] + '/server.py', 'w').close()
 open(args[1] + '/numpy.py', 'w').close()
 os.makedirs(args[1] + '/__pycache__')
@@ -108,7 +121,7 @@ open(args[1] + '/__pycache__/numpy.pyc', 'w').close()
 """.strip()
     do(world, body, str(world.comfyui), str(world.library))
     assert world.seen() == [
-        ("pack", "Changed files of another extension: victim"),
+        ("pack", "Changed files of another extension: Victim"),
         ("pack", "Changed ComfyUI's own files"),
         ("pack", "Changed installed Python packages"),
     ]
@@ -393,11 +406,10 @@ def test_restarting_comfyui(world):
     assert world.seen() == [("pack", "Restarted ComfyUI")]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="links need special permissions on Windows")
-def test_an_extension_that_is_a_link_can_change_its_own_files(world):
+def test_an_extension_that_is_a_link_can_change_its_own_files(world, link):
     real = world.home / "dev" / "work"
     real.mkdir(parents=True)
-    (world.packs / "linked").symlink_to(real)
+    link(world.packs / "linked", real)
     world.watcher.stack = type(world.watcher.stack)(str(world.comfyui), [str(world.packs)], "/nowhere")
     code = "def go(path):\n    open(path, 'w').close()\n"
     world.load(world.packs / "linked" / "__init__.py", code).go(str(world.packs / "linked" / "settings.json"))

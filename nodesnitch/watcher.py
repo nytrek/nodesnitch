@@ -231,7 +231,7 @@ class Watcher:
         if writing and rules.is_startup_file(path):
             shown = self.places.short(path)
             text = f"Changed a file that runs when your computer starts: {shown}"
-            self._note(self.stack.owner(), "startup", shown, text, 2, shown)
+            self._note(self.stack.owner(), "startup", os.path.normcase(shown), text, 2, shown)
         elif secret:
             self._on_secret(secret, path, writing=writing)
         elif spot.place is Place.OUTSIDE or (spot.place is Place.SYSTEM and writing):
@@ -253,22 +253,23 @@ class Watcher:
             return
         shown = self.places.short(path)
         folder = self.places.short(os.path.dirname(path), 1 if settings else 2)
+        target = os.path.normcase(folder)
         if mode == "delete" and not settings:
-            self._note(owner, "delete", folder, f"Deleted files in {folder}", 1, shown)
+            self._note(owner, "delete", target, f"Deleted files in {folder}", 1, shown)
         elif writing:
-            self._note(owner, "save", folder, f"Saved files in {folder}", 0, shown)
+            self._note(owner, "save", target, f"Saved files in {folder}", 0, shown)
         else:
-            self._note(owner, "read", folder, f"Read files in {folder}", 0, shown)
+            self._note(owner, "read", target, f"Read files in {folder}", 0, shown)
 
     def _on_changed_code(self, spot: Spot, path: str) -> None:
-        owner = self.stack.owner()
-        if not owner.is_extension or os.path.normcase(owner.name) == spot.extension:
+        owner, changed = self.stack.owner(), os.path.normcase(spot.extension)
+        if not owner.is_extension or os.path.normcase(owner.name) == changed:
             return
         level = 0 if owner.name.lower() == _MANAGER else 1
         shown = self.places.short(path)
         if spot.place is Place.EXTENSION:
             text = f"Changed files of another extension: {spot.extension}"
-            self._note(owner, "change-extension", spot.extension, text, level, shown)
+            self._note(owner, "change-extension", changed, text, level, shown)
         elif spot.place is Place.COMFYUI:
             self._note(owner, "change-comfyui", "", "Changed ComfyUI's own files", level, shown)
         else:

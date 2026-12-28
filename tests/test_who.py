@@ -250,12 +250,22 @@ def test_a_thread_from_before_nodesnitch_accuses_nobody(world):
     assert world.seen() == [("Unknown", STOLE)]
 
 
-@pytest.mark.skipif(os.name == "nt", reason="links need special permissions on Windows")
-def test_an_extension_that_is_a_link_keeps_its_name(world):
+def test_custom_nodes_can_be_a_link(tmp_path, link):
+    """Many Docker images keep it on another disk. Some extensions import their own files by the real path."""
+    real, linked = tmp_path / "disk" / "custom_nodes", tmp_path / "ComfyUI" / "custom_nodes"
+    (real / "pack").mkdir(parents=True)
+    linked.parent.mkdir()
+    link(linked, real)
+    stack = Stack(str(linked.parent), [str(linked)], NODESNITCH)
+    for folder in (linked, real):
+        assert stack._side(str(folder / "pack" / "nodes.py")) == ("pack", "nodes.py")
+
+
+def test_an_extension_that_is_a_link_keeps_its_name(world, link):
     path = world.private(SECRET)
     real = world.home / "dev" / "my-work"
     world.load(real / "__init__.py", READ)
-    (world.packs / "linked").symlink_to(real)
+    link(world.packs / "linked", real)
     world.watcher.stack = Stack(str(world.comfyui), [str(world.packs)], NODESNITCH)
     world.load(real / "again.py", READ).read(path)
     assert world.seen() == [("linked", STOLE)]

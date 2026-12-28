@@ -56,7 +56,9 @@ class Stack:
     def __init__(self, comfyui: str, extensions: Iterable[str], myself: str) -> None:
         """Take the folders of ComfyUI, of its extensions and of NodeSnitch."""
         self._comfyui = tidy(comfyui) + os.sep
-        self._extensions = [tidy(folder) + os.sep for folder in extensions]
+        # custom_nodes may be a link itself, and some extensions import their own files by the real path.
+        forms = [form for folder in extensions for form in (folder, os.path.realpath(folder))]
+        self._extensions = list(dict.fromkeys(tidy(form) + os.sep for form in forms))
         self._myself = {tidy(myself) + os.sep, tidy(os.path.realpath(myself)) + os.sep}
         self._links = self._linked_extensions(extensions)
         self._files: dict[str, tuple[str, str] | None] = {}
@@ -67,11 +69,12 @@ class Stack:
     def _linked_extensions(folders: Iterable[str]) -> list[tuple[str, str]]:
         """List the extensions that are links to a folder somewhere else, as developers often have them."""
         links = []
-        for folder in folders:
-            if os.path.isdir(folder):
-                links += [
-                    (tidy(os.path.realpath(e.path)) + os.sep, e.name) for e in os.scandir(folder) if e.is_symlink()
-                ]
+        for folder in map(os.path.realpath, folders):
+            for name in os.listdir(folder) if os.path.isdir(folder) else ():
+                path = os.path.join(folder, name)
+                real = os.path.realpath(path)
+                if tidy(real) != tidy(path):
+                    links.append((tidy(real) + os.sep, name))
         return links
 
     def owner(self) -> Owner:

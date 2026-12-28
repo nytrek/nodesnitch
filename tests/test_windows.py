@@ -18,7 +18,7 @@ PACKS = COMFYUI + r"\custom_nodes"
 @pytest.fixture(autouse=True)
 def windows(monkeypatch):
     fake = types.SimpleNamespace(
-        path=ntpath, sep="\\", name="nt", PathLike=os.PathLike, fsdecode=os.fsdecode, scandir=lambda _: []
+        path=ntpath, sep="\\", name="nt", PathLike=os.PathLike, fsdecode=os.fsdecode, listdir=lambda _: []
     )
     for module in (places, who, commands):
         monkeypatch.setattr(module, "os", fake)
@@ -28,9 +28,9 @@ def windows(monkeypatch):
 @pytest.mark.parametrize(
     ("path", "place", "extension"),
     [
-        (PACKS + r"\Some-Pack\cache\x.json", Place.EXTENSION, "some-pack"),
-        (PACKS.upper() + r"\Some-Pack\x.json", Place.EXTENSION, "some-pack"),
-        (PACKS.replace("\\", "/") + "/Some-Pack/x.json", Place.EXTENSION, "some-pack"),
+        (PACKS + r"\Some-Pack\cache\x.json", Place.EXTENSION, "Some-Pack"),
+        (PACKS.upper() + r"\Some-Pack\x.json", Place.EXTENSION, "Some-Pack"),
+        (PACKS.replace("\\", "/") + "/Some-Pack/x.json", Place.EXTENSION, "Some-Pack"),
         (COMFYUI + r"\nodes.py", Place.COMFYUI, ""),
         (COMFYUI + r"\output\a.png", Place.INSIDE, ""),
         (r"D:\models\loras\x.safetensors", Place.INSIDE, ""),
@@ -52,6 +52,10 @@ def test_places(path, place, extension):
     ]
     spot = Places(roots, HOME).of(path)
     assert (spot.place, spot.extension) == (place, extension)
+
+
+def test_folders_keep_their_capital_letters():
+    assert Places([], HOME).of(HOME + r"\Pictures\Trip\a.png").folder == HOME + r"\Pictures\Trip"
 
 
 def test_a_whole_disk_can_be_a_models_folder():

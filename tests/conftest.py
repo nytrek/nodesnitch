@@ -3,6 +3,7 @@
 import asyncio.base_events
 import concurrent.futures.thread
 import importlib.util
+import os
 import pathlib
 import sys
 import textwrap
@@ -98,6 +99,21 @@ class World:
         """Return who did what, in order."""
         assert not self.watcher.errors, self.watcher.errors
         return [(fact.extension, fact.text) for fact in self.ledger.facts.values()]
+
+
+@pytest.fixture
+def link():
+    """Make a link to a folder. On Windows, one of the kind that needs no special permissions."""
+
+    def make(path, target):
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(str(target), str(path))
+        else:
+            path.symlink_to(target)
+
+    return make
 
 
 @pytest.fixture

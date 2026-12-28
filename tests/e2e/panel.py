@@ -55,7 +55,9 @@ def check(browser, comfyui, pictures):
     panel = Panel(browser, comfyui.port)
     expect(panel.tab).to_contain_text("3")
     panel.open()
-    assert panel.look() == LOOK, panel.look()
+    # Those as serious go by time, and ComfyUI loads the extensions in the order that the disk gives them.
+    look = panel.look()
+    assert (sorted(look), look[-1]) == (sorted(LOOK), LOOK[-1]), look
 
     panel.root.get_by_text(LOOK[1]).first.click()
     expect(panel.root).to_contain_text(os.path.join("~", ".config", "google-chrome", "Default", "Login Data"))
