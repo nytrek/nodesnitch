@@ -426,6 +426,8 @@ class Watcher:
 
 def _clean(text: str) -> str:
     """Replace what cannot be shown, such as the codes that move the cursor or half a letter in a broken file name."""
+    if text.isprintable():
+        return text
     return "".join(letter if letter.isprintable() else "\N{REPLACEMENT CHARACTER}" for letter in text)
 
 

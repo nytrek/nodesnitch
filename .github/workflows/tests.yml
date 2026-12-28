@@ -16,6 +16,7 @@ concurrency:
 jobs:
   style:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -30,6 +31,7 @@ jobs:
   unit:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     permissions:
       contents: read
     strategy:
@@ -47,6 +49,7 @@ jobs:
   comfyui:
     name: Real ComfyUI on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     env:
       VIRTUAL_ENV: ${{ github.workspace }}/.e2e
     permissions:
