@@ -36,6 +36,7 @@ class Fact:
     where: str = ""
     direct: bool = True
     asked_by: str = ""
+    through: str = ""
     version: str = ""
     count: int = 1
     first: float = 0.0
@@ -92,6 +93,7 @@ class Ledger:
             owner.where,
             owner.direct,
             owner.asked_by,
+            owner.through,
             first=now,
             last=now,
         )

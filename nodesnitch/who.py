@@ -1,6 +1,7 @@
 """Find which extension is behind an action by reading the call stack.
 
-The nearest extension or ComfyUI file on the stack is the one that acted; libraries only act for someone else.
+The nearest extension or ComfyUI file on the stack is the one that acted; libraries only act for someone else, but
+their name says a lot: it was not the author of the extension who wrote that code.
 Work that continues in a task or a thread belongs to whoever started it. When there is no answer, say so.
 """
 
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures.thread
+import functools
 import os
 import sys
 import threading
@@ -34,6 +36,27 @@ _MYSELF = ("", "")
 _PYTHON = os.path.dirname(os.__file__) + os.sep
 _PACKAGES = (os.sep + "site-packages" + os.sep, os.sep + "dist-packages" + os.sep)
 
+# Libraries that only do what they are told. For these, the line of the extension says enough.
+_TOOLS = {
+    "PIL",
+    "aiohappyeyeballs",
+    "aiohttp",
+    "anyio",
+    "httpcore",
+    "httpcore2",
+    "httpx",
+    "httpx2",
+    "numpy",
+    "requests",
+    "safetensors",
+    "socks",
+    "torch",
+    "trio",
+    "urllib3",
+    "websocket",
+    "websockets",
+}
+
 
 class Owner(NamedTuple):
     """Who did something, and the line of code it came from."""
@@ -42,6 +65,7 @@ class Owner(NamedTuple):
     where: str = ""
     direct: bool = True  # False: the line is where the task or thread was started
     asked_by: str = ""  # the other extension that called this one
+    through: str = ""  # the library that did it
 
     @property
     def is_extension(self) -> bool:
@@ -50,6 +74,12 @@ class Owner(NamedTuple):
 
 
 NOBODY = Owner(UNKNOWN)
+
+
+def origin(line: str, library: str) -> str:
+    """Write where something came from, to put it after its title."""
+    known = ", ".join(filter(None, (line, library and f"through the {library} library")))
+    return f" ({known})" if known else ""
 
 
 class Stack:
@@ -83,18 +113,20 @@ class Stack:
         """Return who is behind what is happening right now."""
         frame: FrameType | None = sys._getframe(1)  # noqa: SLF001
         library: FrameType | None = None
+        through = ""
         while frame is not None:
             side = self._side(frame.f_code.co_filename)
             if side is None:
                 library = frame
+                through = through or _library(frame.f_code.co_filename)
                 starter = self._starter(frame)
                 if starter is not None:
-                    return starter
+                    return starter._replace(through=through or starter.through)
             elif side is not _MYSELF and not (library and self._took_the_place_of(frame, library)):
                 asked_by = "" if side[0] == COMFYUI else self._other_extension(frame.f_back, side[0])
-                return Owner(side[0], f"{side[1]}:{frame.f_lineno}", asked_by=asked_by)
+                return Owner(side[0], f"{side[1]}:{frame.f_lineno}", asked_by=asked_by, through=through)
             frame = frame.f_back
-        return NOBODY
+        return NOBODY._replace(through=through)
 
     def _starter(self, frame: FrameType) -> Owner | None:
         """Return who started the task or thread, when this is its first frame."""
@@ -212,6 +244,17 @@ class Stack:
         except RuntimeError:
             return None
         return self._starters.get(task) if task is not None else None
+
+
+@functools.cache
+def _library(filename: str) -> str:
+    """Return the name of the library that a source file belongs to, unless it only does what it is told."""
+    for folder in _PACKAGES:
+        _, found, inner = filename.rpartition(folder)
+        if found:
+            name = inner.partition(os.sep)[0].removesuffix(".py")
+            return "" if name in _TOOLS else name
+    return ""
 
 
 def _is_python(filename: str) -> bool:

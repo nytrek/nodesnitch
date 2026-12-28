@@ -29,6 +29,7 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 const when = (seconds) => new Date(seconds * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 const NAMES = { ComfyUI: "ComfyUI itself", Unknown: "Could not tell which one" };
 const nameOf = (group) => NAMES[group] ?? group;
+const through = (fact) => (fact.through ? `, through the ${fact.through} library` : "");
 
 async function load() {
   try {
@@ -74,7 +75,7 @@ function announce() {
   const [first] = fresh;
   app.extensionManager.toast?.add({
     severity: "warn",
-    summary: fresh.length === 1 ? nameOf(first.group) : `NodeSnitch: ${fresh.length} serious things to look at`,
+    summary: fresh.length === 1 ? nameOf(first.group) + through(first) : `NodeSnitch: ${fresh.length} serious things to look at`,
     detail: fresh.length === 1 ? first.text : "Open the NodeSnitch tab in the sidebar.",
     life: 12000,
   });
@@ -99,7 +100,8 @@ function mark(fact) {
 
 function factDetails(group, fact) {
   const asked = fact.asked_by && `, called by ${fact.asked_by}`;
-  const where = fact.where && `${fact.direct ? "In" : "Started in"} ${group}/${fact.where}${asked}`;
+  const line = fact.where ? `${fact.direct ? "In" : "Started in"} ${group}/${fact.where}${asked}` : nameOf(group);
+  const where = (fact.where || fact.through) && line + through(fact);
   const times = fact.count === 1 ? when(fact.first) : `${fact.count} times, the last one on ${when(fact.last)}`;
   return [
     fact.why && el("p", {}, fact.why),
@@ -112,7 +114,7 @@ function factDetails(group, fact) {
 function lookRow(fact) {
   const title = [
     mark(fact),
-    el("span", { class: "ns-text" }, fact.text, el("span", { class: "ns-who" }, nameOf(fact.group))),
+    el("span", { class: "ns-text" }, fact.text, el("span", { class: "ns-who" }, nameOf(fact.group) + through(fact))),
     fact.new && el("span", { class: "ns-new" }, "New"),
   ];
   return foldable(`look-${fact.id}`, "ns-row", title, () => [

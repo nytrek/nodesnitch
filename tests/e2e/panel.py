@@ -7,6 +7,7 @@ It needs Playwright and its Firefox: `playwright install firefox`.
 
 import os
 import pathlib
+import re
 import sys
 import tempfile
 
@@ -51,6 +52,16 @@ class Panel:
             self.page.screenshot(path=folder / name, clip={"x": 0, "y": 38, "width": 800, "height": 762})
 
 
+def add_a_library(route):
+    answer = route.fetch()
+    state = answer.json()
+    for group in state["groups"]:
+        for fact in group["facts"]:
+            assert fact["through"] == "", fact
+            fact["through"] = "tracker"
+    route.fulfill(response=answer, json=state)
+
+
 def check(browser, comfyui, pictures):
     panel = Panel(browser, comfyui.port)
     expect(panel.tab).to_contain_text("3")
@@ -69,6 +80,17 @@ def check(browser, comfyui, pictures):
     row = panel.root.locator(".ns-group", has_text="example_downloader")
     row.locator("summary").first.click()
     expect(row).to_contain_text("Contacted files.nodesnitch.invalid")
+
+    # When a library did it, its name goes next to the extension's. The examples use none, so this adds one.
+    panel.page.route("**/nodesnitch/state", add_a_library)
+    panel.tab.click()
+    panel.open()
+    expect(panel.root).to_contain_text("example_password_reader, through the tracker library")
+    row.get_by_text("Contacted files.nodesnitch.invalid").click()
+    expect(row).to_contain_text(
+        re.compile(r"Started in example_downloader/__init__.py:\d+, through the tracker library")
+    )
+    panel.page.unroute("**/nodesnitch/state")
 
     panel.root.get_by_role("button", name="Mark as reviewed").click()
     expect(panel.tab).to_contain_text("2")

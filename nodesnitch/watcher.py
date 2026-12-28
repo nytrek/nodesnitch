@@ -26,7 +26,7 @@ from urllib.parse import unquote
 
 from . import commands, rules
 from .places import Place
-from .who import COMFYUI
+from .who import COMFYUI, origin
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -191,7 +191,7 @@ class Watcher:
         text = _clean(text)
         fact = self.ledger.note(owner, kind, target, text, level, _clean(detail))
         if fact is not None and level > 1:
-            log.warning("[NodeSnitch] %s: %s%s", owner.name, text, f" ({owner.where})" if owner.where else "")
+            log.warning("[NodeSnitch] %s: %s%s", owner.name, text, origin(owner.where, owner.through))
 
     # Files
 

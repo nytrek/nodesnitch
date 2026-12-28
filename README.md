@@ -48,6 +48,9 @@ portable version.
 These are facts, not accusations. Most extensions have a good reason for what they do, and you are the one who knows
 whether you asked for it.
 
+Expect a quiet list. In a test that ran more than 2,000 nodes of 44 popular extensions, 17 of the extensions did nothing
+outside ComfyUI, 3 ran pip by themselves, and none did anything serious.
+
 ## What it cannot see
 
 NodeSnitch is not an antivirus or a sandbox. It blocks nothing, and these are its limits:
@@ -83,18 +86,18 @@ program, connect to a site. NodeSnitch listens to them and reads the call stack 
 
 That last part is most of the work. An extension acts through libraries, threads and tasks that everybody shares, and
 some replace a function of a library, so that the calls of all the others go through them. NodeSnitch follows each one
-to whoever asked for it, and there is [a test for every case](tests/test_who.py).
+to whoever asked for it, says which library did it, and there is [a test for every case](tests/test_who.py).
 
 Trying is not doing, so it checks that the file or the program is there before it says that somebody used it. It cannot
 check that with sites: "Contacted" means that the extension tried to connect.
 
-Watching costs between 2 and 20 millionths of a second per action, and ComfyUI takes the same time to start with and
-without it.
+Watching an action takes less than a tenth of a millisecond, and ComfyUI starts in the same time with and without it.
 
 ## If your extension is in the list
 
-Being in the list is not a complaint. But if NodeSnitch blames your extension for something it did not do, that is a
-bug, and one of the worst it can have: please [open an issue](https://github.com/nytrek/nodesnitch/issues).
+Being in the list is not a complaint, and when a library did it for you, the list says which one. But if NodeSnitch
+blames your extension for something it did not do, that is a bug, and one of the worst it can have: please
+[open an issue](https://github.com/nytrek/nodesnitch/issues).
 
 ## Similar tools
 

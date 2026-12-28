@@ -7,7 +7,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from . import rules
-from .who import COMFYUI, UNKNOWN
+from .who import COMFYUI, UNKNOWN, origin
 
 if TYPE_CHECKING:
     from . import Session
@@ -56,6 +56,7 @@ def _fact(fact: Fact) -> dict[str, Any]:
         "where": fact.where,
         "direct": fact.direct,
         "asked_by": fact.asked_by,
+        "through": fact.through,
         "version": fact.version,
         "count": fact.count,
         "first": fact.first,
@@ -95,7 +96,7 @@ def for_pasting(session: Session, version: str) -> str:
     ]
     for name, facts in groups.items():
         lines += ["", f"### {name}"]
-        lines += [f"- {fact.text}{f' (`{fact.where}`)' if fact.where else ''}" for fact in facts]
+        lines += [f"- {fact.text}{origin(fact.where and f'`{fact.where}`', fact.through)}" for fact in facts]
     if quiet:
         lines += ["", f"Nothing outside ComfyUI: {', '.join(quiet)}."]
     return "\n".join(lines) + "\n"

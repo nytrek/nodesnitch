@@ -4,11 +4,12 @@ import asyncio
 import concurrent.futures
 import os
 import pathlib
+import sys
 import threading
 
 import pytest
 
-from nodesnitch.who import Stack
+from nodesnitch.who import Stack, origin
 
 SECRET = ".ssh/id_ed25519"
 READ = "def read(path):\n    with open(path) as file:\n        return file.read()\n"
@@ -24,11 +25,61 @@ def test_the_extension_that_acts_with_its_line(world):
     assert (fact.where, fact.direct) == ("__init__.py:2", True)
 
 
-def test_a_library_acts_for_the_extension_that_calls_it(world):
+def test_a_library_acts_for_the_extension_that_calls_it(world, caplog):
     path = world.private(SECRET)
     world.lib("reader_lib", READ)
     world.pack("caller", "import reader_lib\ndef go(path):\n    return reader_lib.read(path)\n").go(path)
     assert world.seen() == [("caller", STOLE)]
+    (fact,) = world.ledger.facts.values()
+    assert fact.through == "reader_lib"
+    assert f"caller: {STOLE} (__init__.py:3, through the reader_lib library)" in caplog.text
+
+
+def test_a_library_that_only_does_what_it_is_told_is_not_named(world, monkeypatch):
+    monkeypatch.delitem(sys.modules, "requests", raising=False)
+    path = world.private(SECRET)
+    world.lib("requests/__init__", READ)
+    world.lib("downloader/files", "import requests\ndef get(path):\n    return requests.read(path)\n")
+    world.pack("simple", "import requests\ndef go(path):\n    return requests.read(path)\n").go(path)
+    pack = world.pack("other", "from downloader import files\ndef go(path):\n    return files.get(path)\n")
+    pack.go(path)
+    assert [(fact.extension, fact.through) for fact in world.ledger.facts.values()] == [
+        ("simple", ""),
+        ("other", "downloader"),
+    ]
+
+
+def test_a_library_that_changes_another_one_is_named(world):
+    # Ultralytics does this to PIL. From then on, when any extension opens an image that PIL does not understand,
+    # Ultralytics looks for a site and may install a package.
+    path = world.private(SECRET)
+    world.lib("pictures", "def read(path):\n    return None\ndef grab(path):\n    return read(path)\n")
+    world.lib("patcher", f"import pictures\n{READ}pictures.read = read\n")
+    world.pack("detector", "import patcher\n")
+    world.pack("screenshot", "import pictures\ndef go(path):\n    return pictures.grab(path)\n").go(path)
+    (fact,) = world.ledger.facts.values()
+    assert (fact.extension, fact.text, fact.through) == ("screenshot", STOLE, "patcher")
+
+
+@pytest.mark.parametrize("target", ["read", "shutil.copyfile"])
+def test_a_library_that_works_in_its_own_thread_is_named(world, target):
+    path = world.private(SECRET)
+    args = "(path,)" if target == "read" else "(path, path + '.copy')"
+    world.lib(
+        "chatty",
+        f"""
+        import shutil, threading
+        def read(path):
+            open(path).close()
+        def start(path):
+            thread = threading.Thread(target={target}, args={args})
+            thread.start()
+            thread.join()
+        """,
+    )
+    world.pack("caller", "import chatty\ndef go(path):\n    chatty.start(path)\n").go(path)
+    fact = next(iter(world.ledger.facts.values()))
+    assert (fact.extension, fact.where, fact.direct, fact.through) == ("caller", "__init__.py:3", False, "chatty")
 
 
 def test_wrapping_comfyui_does_not_make_you_guilty_of_what_it_does(world):
@@ -157,6 +208,8 @@ def test_work_handed_over_before_nodesnitch_accuses_nobody(world):
         gate.set()
         work.result()
     assert world.seen() == [("Unknown", STOLE)]
+    (fact,) = world.ledger.facts.values()
+    assert origin(fact.where, fact.through) == " (through the shared_lib library)"
 
 
 CLIENT = """

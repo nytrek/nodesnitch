@@ -30,7 +30,7 @@ def session(tmp_path):
         (packs / name).mkdir(parents=True)
     (packs / "single.py").write_text("")
     ledger = Ledger(str(tmp_path / "ledger.json"))
-    ledger.note(Owner("Busy", "nodes.py:4"), "network", "a.com", "Contacted a.com", 0, "a.com:443")
+    ledger.note(Owner("Busy", "nodes.py:4", through="tracker"), "network", "a.com", "Contacted a.com", 0, "a.com:443")
     ledger.note(Owner("Busy", "nodes.py:9"), "secret", "SSH keys", "Opened your SSH keys", 2, "~/.ssh/id_rsa")
     ledger.note(Owner("uninstalled", "nodes.py:1"), "network", "b.com", "Contacted b.com")
     ledger.note(Owner(COMFYUI, "main.py:1"), "network", "api.comfy.org", "Contacted api.comfy.org")
@@ -40,7 +40,10 @@ def session(tmp_path):
 def test_the_panel_shows_the_serious_first_and_only_what_is_installed(session):
     shown = report.for_panel(session)
     assert [group["name"] for group in shown["groups"]] == ["Busy", "ComfyUI"]
-    assert [fact["text"] for fact in shown["groups"][0]["facts"]] == ["Opened your SSH keys", "Contacted a.com"]
+    assert [(fact["text"], fact["through"]) for fact in shown["groups"][0]["facts"]] == [
+        ("Opened your SSH keys", ""),
+        ("Contacted a.com", "tracker"),
+    ]
     assert shown["quiet"] == ["quiet", "single.py"]
     assert shown["extensions"] == 3
 
@@ -54,7 +57,8 @@ def test_an_extension_that_deletes_itself_does_not_take_the_warning_away(session
 
 def test_the_report_to_paste_has_no_private_details(session):
     text = report.for_pasting(session, "0.1.0")
-    assert "Opened your SSH keys" in text
+    assert "- Opened your SSH keys (`nodes.py:9`)\n" in text
+    assert "- Contacted a.com (`nodes.py:4`, through the tracker library)\n" in text
     assert "id_rsa" not in text
 
 
