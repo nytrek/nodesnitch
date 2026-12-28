@@ -261,6 +261,18 @@ def test_custom_nodes_can_be_a_link(tmp_path, link):
         assert stack._side(str(folder / "pack" / "nodes.py")) == ("pack", "nodes.py")
 
 
+def test_a_file_name_without_a_folder_accuses_nobody(world, monkeypatch):
+    """In the portable version of ComfyUI, Python's own files are just "subprocess.py". Some extensions go to their folder."""
+    path = world.private(SECRET)
+    own = compile(READ, "subprocess.py", "exec")
+    python = {}
+    exec(own, python)
+    (world.packs / "wanderer").mkdir()
+    monkeypatch.chdir(world.packs / "wanderer")
+    world.pack("thief", "def go(read, path):\n    read(path)\n").go(python["read"], path)
+    assert world.seen() == [("thief", STOLE)]
+
+
 def test_an_extension_that_is_a_link_keeps_its_name(world, link):
     path = world.private(SECRET)
     real = world.home / "dev" / "my-work"

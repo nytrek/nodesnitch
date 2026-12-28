@@ -82,10 +82,11 @@ class World:
     def lib(self, name, code):
         """Write an installed Python package that any extension can import."""
         path = self.library / f"{name}.py"
+        path.parent.mkdir(exist_ok=True)
         path.write_text(textwrap.dedent(code))
         if str(self.library) not in sys.path:
             sys.path.insert(0, str(self.library))
-        sys.modules.pop(name, None)
+        sys.modules.pop(name.partition("/")[0], None)
 
     def private(self, name, text="secret"):
         """Write a file in the home of the person."""

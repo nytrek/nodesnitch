@@ -5,11 +5,16 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 from typing import Any
 
 _SHELLS = ("sh", "bash", "zsh", "cmd")
 _TAKES_A_VALUE = frozenset(
     "-r --requirement -c --constraint -i --index-url --extra-index-url -f --find-links -t --target -p".split()
+)
+# The shell has these inside, and Windows always has explorer. There is no need to look for them.
+_ALWAYS_THERE = frozenset(
+    "explorer cd copy del dir echo exec exit export md mkdir move rd ren rmdir set source start test type ver".split()
 )
 _TOKEN = re.compile(
     r"(?P<keep>://[^/\s:@]+:|--?[\w-]*(?:token|key|password|secret)[=\s]+|\b(?:token|key|password|secret)="
@@ -49,6 +54,15 @@ def name(words: list[str]) -> str:
         elif not word.startswith("-"):
             break
     return "python"
+
+
+def is_there(words: list[str], folder: Any = None, env: Any = None) -> bool:
+    """Tell whether this computer has the program of a command, which starts in a folder with an environment."""
+    program = words[0]
+    if os.path.dirname(program):
+        program = os.path.join(os.fsdecode(folder or ""), program)
+    path = env.get("PATH") if isinstance(env, dict) else None
+    return program in _ALWAYS_THERE or shutil.which(program, path=path) is not None
 
 
 def changed_packages(words: list[str]) -> tuple[str, list[str]] | None:

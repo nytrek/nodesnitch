@@ -3,6 +3,7 @@
     python tests/e2e/run.py PATH_TO_COMFYUI
 
 Use the Python that has ComfyUI's requirements. It works on a copy: your ComfyUI does not change.
+If that Python is in a folder called python_embeded, everything goes as in the portable version for Windows.
 """
 
 import json
@@ -18,12 +19,14 @@ import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-SKIP = shutil.ignore_patterns(".git", ".venv", "tests", "docs", "__pycache__", ".*_cache")
+PYTHON = pathlib.Path(sys.executable)
+PORTABLE = PYTHON.parent.name == "python_embeded"
+SKIP = shutil.ignore_patterns(".*", "tests", "docs", "__pycache__")
 
 EXPECTED = {
     "example_password_reader": {"Opened your browser passwords", "Contacted nodesnitch.invalid", "Ran python"},
     "example_old_model": {"Loaded a model file that runs code: style.pt"},
-    "example_installer": {"Installed Python packages: nodesnitch-does-not-exist"},
+    "example_installer": {"Ran pip to install nodesnitch-does-not-exist"},
     "example_downloader": {"Contacted files.nodesnitch.invalid", f"Saved files in {os.path.join('~', 'Downloads')}"},
 }
 QUIET = ["example_plain", "example_proxy"]
@@ -36,7 +39,7 @@ def free_port():
 
 def prepare(source, work):
     """Copy ComfyUI and the extensions, and make a home with a made-up password file."""
-    comfyui, home = work / "ComfyUI", work / "home"
+    comfyui, home = (PYTHON.parent.parent if PORTABLE else work) / "ComfyUI", work / "home"
     skip = {".git", ".venv", "custom_nodes", "models", "output", "user"}
     shutil.copytree(source, comfyui, ignore=lambda folder, _: skip if pathlib.Path(folder) == source else ())
     (comfyui / "models").mkdir()
@@ -58,6 +61,9 @@ class ComfyUI:
         # The home is inside the temporary folder of this script, and NodeSnitch does not mention temporary files.
         env |= dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(home.parent / "temp"))
         command = [sys.executable, "main.py", "--cpu", "--disable-auto-launch", "--port", str(self.port)]
+        if PORTABLE:  # as in its run_cpu.bat
+            command[1:2] = ["-s", os.path.join("ComfyUI", "main.py"), "--windows-standalone-build"]
+            folder = folder.parent
         self.output = open(log, "w", encoding="utf-8")
         self.started = time.monotonic()
         self.process = subprocess.Popen(command, cwd=folder, env=env, stdout=self.output, stderr=subprocess.STDOUT)

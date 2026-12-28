@@ -10,6 +10,7 @@ import re
 # Shown when the person opens a fact.
 WHY = {
     "secret": "Few extensions need this. If you did not ask for it, remove it and change those passwords or keys.",
+    "search": "It is not on this computer, so nothing was read. But few extensions have a reason to look for it.",
     "startup": "What is there runs every time you turn on the computer or open a terminal.",
     "command": "This is how malware usually downloads itself, hides or stays installed.",
     "model": "Opening this file does more than read numbers: it uses these functions on your computer.",
@@ -69,6 +70,18 @@ _SECRETS = {
     "terminal history": (r"/\.(bash|zsh|python)_history$", r"/fish_history$", r"/ConsoleHost_history\.txt$"),
 }
 
+# Many programs look for these just in case. It says nothing about them when there is no such file.
+_OFTEN_MISSING = frozenset(
+    (
+        "cloud keys",
+        "Git passwords",
+        "saved logins",
+        "Hugging Face login",
+        "project secrets (.env)",
+        "terminal history",
+    )
+)
+
 # Libraries whose normal job is to open one of those files for somebody else.
 _USUAL_READERS = {
     "Hugging Face login": ("huggingface_hub",),
@@ -105,6 +118,13 @@ _COMMANDS = {
     ),
 }
 
+# Files that change what ComfyUI, an extension or Python do. The rest is data.
+_CODE = re.compile(
+    r"\.(py|pyc|pyd|so|dll|dylib|exe|js|mjs|html|sh|bat|cmd|ps1|toml|ya?ml)$"
+    r"|/(site|dist)-packages/[^/]+\.pth$|/\.git/",
+    re.IGNORECASE,
+)
+
 # What a harmless model file has no reason to use.
 _RISKY_MODULES = frozenset(
     "_ctypes _pickle _posixsubprocess _winapi aiohttp bdb cPickle cProfile code codeop commands ctypes"
@@ -138,6 +158,11 @@ def secret_in(path: str) -> str:
     return _first_match(_SECRET_PATTERNS, path) if _ANY_SECRET.search(path) else ""
 
 
+def is_often_missing(secret: str) -> bool:
+    """Tell whether it is normal to look for a secret that is not there."""
+    return secret in _OFTEN_MISSING
+
+
 def is_usual_reader(secret: str, reader: str) -> bool:
     """Tell whether the source file that opens a secret is part of a library made for that."""
     reader = reader.replace("\\", "/")
@@ -147,6 +172,11 @@ def is_usual_reader(secret: str, reader: str) -> bool:
 def is_startup_file(path: str) -> bool:
     """Tell whether a file runs on its own when the computer starts."""
     return bool(_STARTUP_PATTERN.search(path.replace("\\", "/")))
+
+
+def is_code(path: str) -> bool:
+    """Tell whether a file changes what a program does, and does not just hold data."""
+    return bool(_CODE.search(path.replace("\\", "/")))
 
 
 def is_startup_key(key: str) -> bool:

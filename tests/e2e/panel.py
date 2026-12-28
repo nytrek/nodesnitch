@@ -16,7 +16,7 @@ from playwright.sync_api import expect, sync_playwright
 LOOK = [
     "Loaded a model file that runs code: style.pt",
     "Opened your browser passwords",
-    "Installed Python packages: nodesnitch-does-not-exist",
+    "Ran pip to install nodesnitch-does-not-exist",
 ]
 
 

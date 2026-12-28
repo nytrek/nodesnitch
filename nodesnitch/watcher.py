@@ -55,8 +55,9 @@ def _file_of(function: Any) -> str:
 _OS = _file_of(os.makedirs)
 _SUBPROCESS = _file_of(subprocess.Popen.__init__)
 _SOCKET = _file_of(socket.create_connection)
-# Parts of Python that start small programs to learn about the computer. Nobody asked for them.
+# Parts of Python and of matplotlib that start small programs to learn about the computer. Nobody asked for them.
 _CURIOUS = {_file_of(platform.platform), _file_of(uuid.getnode), _file_of(ctypes.util.find_library)}
+_FONTS = os.path.join("matplotlib", "font_manager.py")
 
 
 class Watcher:
@@ -122,16 +123,16 @@ class Watcher:
             "os.link": lambda source, target, *_: self._on_move(source, target),
             "os.symlink": lambda source, target, *_: self._on_move(source, target),
             "_winapi.CopyFile2": lambda source, target, *_: self._on_copy(source, target),
-            "os.remove": lambda path, *_: self._on_open(path, "delete", os.O_WRONLY),
+            "os.remove": self._on_remove,
             "shutil.rmtree": lambda path, *_: self._on_open(os.path.join(path, ""), "delete", os.O_WRONLY),
-            "subprocess.Popen": lambda program, args, *_: self._on_program(args or program),
+            "subprocess.Popen": lambda program, args, cwd, env: self._on_program(args or program, cwd, env),
             "os.system": self._on_program,
             "os.posix_spawn": lambda _path, args, _env: self._on_spawn(args),
             "os.exec": lambda _path, args, _env: self._on_spawn(args),
             "os.spawn": lambda _mode, _path, args, _env: self._on_spawn(args),
             "pty.spawn": self._on_program,
             "os.startfile": lambda path, *_: self._on_program(["explorer", os.fspath(path)]),
-            "_winapi.CreateProcess": lambda program, command, *_: self._on_spawn(command or program),
+            "_winapi.CreateProcess": lambda program, command, cwd: self._on_spawn(command or program, cwd),
             "winreg.CreateKey": lambda _key, path, access: self._on_registry(path, access),
             "winreg.OpenKey": lambda _key, path, access: self._on_registry(path, access),
             "socket.getaddrinfo": lambda host, port, *_: self._on_lookup(host, port),
@@ -211,6 +212,11 @@ class Watcher:
         elif writing and spot.place is not Place.INSIDE and "__pycache__" not in path:
             self._on_changed_code(spot, path)
 
+    def _on_remove(self, path: object, folder: int = -1) -> None:
+        """Note a deleted file. shutil.rmtree has its own event, and then gives bare names inside an open folder."""
+        if folder == -1:
+            self._on_open(path, "delete", os.O_WRONLY)
+
     def _on_copy(self, source: object, target: object) -> None:
         """Windows copies a file in one step, and Python does not announce that it opens it."""
         self._on_open(source, "r", os.O_RDONLY)
@@ -228,18 +234,30 @@ class Watcher:
 
     def _on_private_file(self, spot: Spot, path: str, mode: str | None, *, writing: bool) -> None:
         secret = rules.secret_in(path)
-        if writing and rules.is_startup_file(path):
+        startup = writing and rules.is_startup_file(path)
+        personal = spot.place is Place.OUTSIDE or (spot.place is Place.SYSTEM and writing)
+        if not (secret or startup or personal):
+            return
+        # Python announces what it is about to try. A file has to be there to read or delete it.
+        if (mode == "delete" or not writing) and not os.path.exists(path):
+            if secret and not rules.is_often_missing(secret):
+                self._note(
+                    self.stack.owner(), "search", secret, f"Looked for your {secret}", 2, self.places.short(path)
+                )
+        elif mode != "delete" and os.path.isdir(path):
+            return  # opening a folder touches no file, and for temporary files Python first announces their folder
+        elif startup:
             shown = self.places.short(path)
             text = f"Changed a file that runs when your computer starts: {shown}"
             self._note(self.stack.owner(), "startup", os.path.normcase(shown), text, 2, shown)
         elif secret:
             self._on_secret(secret, path, writing=writing)
-        elif spot.place is Place.OUTSIDE or (spot.place is Place.SYSTEM and writing):
+        else:
             self._on_personal_file(path, mode, writing=writing)
 
     def _on_secret(self, secret: str, path: str, *, writing: bool) -> None:
         owner, shown = self.stack.owner(), self.places.short(path)
-        if rules.is_usual_reader(secret, self.stack.caller()):
+        if any(rules.is_usual_reader(secret, reader) for reader in self.stack.nearest()):
             self._note(owner, "login", secret, f"Used your {secret}", 0, shown)
         else:
             self._note(owner, "secret", secret, f"{'Changed' if writing else 'Opened'} your {secret}", 2, shown)
@@ -267,7 +285,11 @@ class Watcher:
             return
         level = 0 if owner.name.lower() == _MANAGER else 1
         shown = self.places.short(path)
-        if spot.place is Place.EXTENSION:
+        if not rules.is_code(path):  # caches, settings and downloads
+            if spot.place is Place.EXTENSION:
+                text = f"Saved data in the folder of another extension: {spot.extension}"
+                self._note(owner, "save-extension", changed, text, 0, shown)
+        elif spot.place is Place.EXTENSION:
             text = f"Changed files of another extension: {spot.extension}"
             self._note(owner, "change-extension", changed, text, level, shown)
         elif spot.place is Place.COMFYUI:
@@ -277,12 +299,13 @@ class Watcher:
 
     # Programs
 
-    def _on_spawn(self, command: object) -> None:
+    def _on_spawn(self, command: object, folder: object = None) -> None:
         if self.stack.caller() != _SUBPROCESS:  # subprocess announces its programs on its own
-            self._on_program(command)
+            self._on_program(command, folder)
 
-    def _on_program(self, command: object) -> None:
-        if self.stack.caller(_SUBPROCESS, _OS) in _CURIOUS:
+    def _on_program(self, command: object, folder: object = None, env: Any = None) -> None:
+        caller = self.stack.caller(_SUBPROCESS, _OS)
+        if caller in _CURIOUS or caller.endswith(_FONTS):
             return
         words = commands.split(command)
         if not words:
@@ -290,18 +313,18 @@ class Watcher:
         owner, full = self.stack.owner(), commands.hide_tokens(" ".join(words))
         warning = rules.suspicious(full)
         change = commands.changed_packages(words)
+        name, ran = commands.name(words), "Ran" if commands.is_there(words, folder, env) else "Tried to run"
         if warning:
-            self._note(owner, "command", warning, f"Ran a command that {warning}", 2, full)
+            self._note(owner, "command", warning, f"{ran} a command that {warning}", 2, full)
         elif change is not None:
             level = 0 if owner.name == COMFYUI or owner.name.lower() == _MANAGER else 1
             action, packages = change
-            names = ", ".join(packages) or "from a list"
-            self._note(owner, action, names, f"{action.capitalize()}ed Python packages: {names}", level, full)
-        elif sys.argv and sys.argv[0] and sys.argv[0] in words and commands.name(words) == "python":
+            names = ", ".join(packages) or "a list of packages"
+            self._note(owner, action, names, f"{ran} {name} to {action} {names}", level, full)
+        elif sys.argv and sys.argv[0] and sys.argv[0] in words and name == "python":
             self._note(owner, "program", "ComfyUI", "Restarted ComfyUI", 0, full)
         else:
-            name = commands.name(words)
-            self._note(owner, "program", name, f"Ran {name}", 0, full)
+            self._note(owner, "program", name, f"{ran} {name}", 0, full)
 
     # Network
 
@@ -382,7 +405,8 @@ class Watcher:
         if not isinstance(path, (str, os.PathLike)) or os.path.basename(path) == path:
             return
         path = os.path.join(os.getcwd(), path)
-        if self.places.of(path).place is Place.EXTENSION:
+        there = os.path.exists(path) or os.path.exists(f"{path}.dll")  # Windows completes the name
+        if there and self.places.of(path).place is Place.EXTENSION:
             file = os.path.basename(path)
             text = f"Loaded compiled code: {file}"
             self._note(self.stack.owner(), "native", file, text, 1, self.places.short(path))

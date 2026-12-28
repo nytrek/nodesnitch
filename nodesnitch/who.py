@@ -31,6 +31,8 @@ _TASK_STEP = Handle._run.__code__  # noqa: SLF001
 _THREAD_START = threading.Thread._bootstrap.__code__  # noqa: SLF001  # ty: ignore[missing-attribute]
 _POOL_WORK = concurrent.futures.thread._WorkItem.run.__code__  # noqa: SLF001
 _MYSELF = ("", "")
+_PYTHON = os.path.dirname(os.__file__) + os.sep
+_PACKAGES = (os.sep + "site-packages" + os.sep, os.sep + "dist-packages" + os.sep)
 
 
 class Owner(NamedTuple):
@@ -142,7 +144,8 @@ class Stack:
         return self._files[filename]
 
     def _find_side(self, filename: str) -> tuple[str, str] | None:
-        if filename.startswith("<"):
+        # Code without a file, or Python's own: in the portable version of ComfyUI it is just "subprocess.py".
+        if not os.path.isabs(filename):
             return None
         path = tidy(filename)
         if any(path.startswith(folder) for folder in self._myself):
@@ -168,6 +171,19 @@ class Stack:
                 return name
             frame = frame.f_back
         return ""
+
+    def nearest(self) -> list[str]:
+        """Return the source files of the nearest calls, up to the first one that is not Python's own code."""
+        files = []
+        frame: FrameType | None = sys._getframe(1)  # noqa: SLF001
+        while frame is not None:
+            name = frame.f_code.co_filename
+            if self._side(name) is not _MYSELF:
+                files.append(name)
+                if not _is_python(name):
+                    break
+            frame = frame.f_back
+        return files
 
     def is_extension_code(self) -> bool:
         """Tell whether the nearest caller is the code of an extension and not a library."""
@@ -196,6 +212,13 @@ class Stack:
         except RuntimeError:
             return None
         return self._starters.get(task) if task is not None else None
+
+
+def _is_python(filename: str) -> bool:
+    """Tell whether a source file is part of Python itself."""
+    if not os.path.isabs(filename):
+        return True
+    return filename.startswith(_PYTHON) and not any(folder in filename for folder in _PACKAGES)
 
 
 def _function_of(work: Any) -> object:
