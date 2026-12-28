@@ -192,12 +192,14 @@ def test_a_program_that_is_not_installed(world):
     assert world.seen() == [("pack", "Tried to run nodesnitch-none")]
 
 
-def test_a_program_in_the_folder_where_it_runs(world):
+def test_a_program_in_the_folder_where_it_runs(world, monkeypatch):
     name = "tool.bat" if os.name == "nt" else "tool"
     tool = world.packs / "pack" / name
     tool.parent.mkdir()
-    tool.write_text("" if os.name == "nt" else "#!/bin/sh\n")
+    tool.write_text("@exit\n" if os.name == "nt" else "#!/bin/sh\n")
     tool.chmod(0o755)
+    if os.name == "nt":  # it looks for the program before going to that folder
+        monkeypatch.chdir(tool.parent)
     do(world, "subprocess.run([os.path.join('.', args[1])], cwd=args[0])", str(tool.parent), name)
     assert world.seen() == [("pack", f"Ran {name}")]
 

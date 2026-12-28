@@ -78,7 +78,7 @@ jobs:
         run: |
           curl -sSfo python.zip https://www.python.org/ftp/python/3.13.5/python-3.13.5-embed-amd64.zip
           echo "7d2650fd9d1b9d002d4a315d5f354247fd6a44f30517c7ef577b08f57a0fb6d9  python.zip" | sha256sum --check
-          unzip -q python.zip -d .portable/python_embeded
+          uv run --no-project --active python -m zipfile -e python.zip .portable/python_embeded
           cd .portable/python_embeded
           printf '../ComfyUI\npython313.zip\n.\nimport site\n' > python313._pth
           uv pip install --torch-backend cpu --target Lib/site-packages pip -r ../../.comfyui/requirements.txt

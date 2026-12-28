@@ -59,7 +59,7 @@ def name(words: list[str]) -> str:
 def is_there(words: list[str], folder: Any = None, env: Any = None) -> bool:
     """Tell whether this computer has the program of a command, which starts in a folder with an environment."""
     program = words[0]
-    if os.path.dirname(program):
+    if os.path.dirname(program) and os.name != "nt":  # Windows looks for it from the current folder
         program = os.path.join(os.fsdecode(folder or ""), program)
     path = env.get("PATH") if isinstance(env, dict) else None
     return program in _ALWAYS_THERE or shutil.which(program, path=path) is not None
