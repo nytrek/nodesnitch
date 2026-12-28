@@ -27,7 +27,7 @@ git clone https://github.com/nytrek/nodesnitch
 ```
 
 Restart ComfyUI and open the whistle in the sidebar. There is nothing to configure and nothing else to install.
-It works with Python 3.10 or later, and has been tested with ComfyUI 0.50 on Linux.
+It works with Python 3.10 or later, and has been tested with ComfyUI 0.50 on Linux, Windows and macOS.
 
 ## What it points out
 
