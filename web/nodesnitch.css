@@ -1,0 +1,227 @@
+/* Uses ComfyUI's own colors, so it follows whatever theme is active. */
+
+.nodesnitch-icon {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8.5 9H21v5h-6.1A6.5 6.5 0 1 1 8.5 9Z'/%3E%3Cpath d='M13 9v3'/%3E%3Cpath d='M10 5.5V3M14.5 5.5 16 3.5M5.5 5.5 4 3.5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.nodesnitch {
+  --ns-text: var(--base-foreground, var(--fg-color, #fff));
+  --ns-muted: var(--muted-foreground, var(--descrip-text, #999));
+  --ns-line: var(--border-default, var(--border-color, #4e4e4e));
+  --ns-hover: var(--secondary-background, var(--comfy-input-bg, #222));
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: var(--ns-text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.nodesnitch .ns-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--ns-line);
+}
+
+.nodesnitch h2,
+.nodesnitch h3,
+.nodesnitch p,
+.nodesnitch ul {
+  margin: 0;
+  padding: 0;
+}
+
+.nodesnitch h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.nodesnitch h3 {
+  color: var(--ns-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.nodesnitch .ns-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.nodesnitch section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ns-line);
+}
+
+.nodesnitch section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 16px 4px;
+}
+
+.nodesnitch summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.nodesnitch summary::-webkit-details-marker {
+  display: none;
+}
+
+.nodesnitch summary::before {
+  flex: none;
+  align-self: baseline;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border: solid var(--ns-muted);
+  border-width: 0 1.5px 1.5px 0;
+  content: "";
+  transform: translateY(-2px) rotate(-45deg);
+}
+
+.nodesnitch details[open] > summary::before {
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.nodesnitch summary:hover {
+  background: var(--ns-hover);
+}
+
+.nodesnitch :is(summary, button, a):focus-visible {
+  outline: 2px solid var(--primary-background, #0b8ce9);
+  outline-offset: -2px;
+}
+
+.nodesnitch .ns-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.nodesnitch .ns-who {
+  display: block;
+  color: var(--ns-muted);
+  font-size: 12px;
+}
+
+.nodesnitch .ns-count,
+.nodesnitch .ns-muted {
+  color: var(--ns-muted);
+  font-size: 12px;
+}
+
+.nodesnitch .ns-mark {
+  flex: none;
+  width: 8px;
+}
+
+.nodesnitch .ns-serious,
+.nodesnitch .ns-notice {
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning, #fd9903);
+}
+
+.nodesnitch .ns-serious {
+  border-radius: 1px;
+  background: #e5484d;
+  transform: rotate(45deg);
+}
+
+.nodesnitch .ns-new {
+  padding: 0 6px;
+  border: 1px solid var(--ns-line);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.nodesnitch .ns-fact > summary {
+  padding-left: 32px;
+}
+
+.nodesnitch .ns-body {
+  display: grid;
+  gap: 8px;
+  padding: 2px 16px 12px 50px;
+  font-size: 13px;
+}
+
+.nodesnitch .ns-fact .ns-body {
+  padding-left: 66px;
+}
+
+.nodesnitch ul {
+  list-style: none;
+}
+
+.nodesnitch .ns-code {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--ns-hover);
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.nodesnitch .ns-names {
+  padding: 2px 16px 4px 34px;
+  color: var(--ns-muted);
+}
+
+.nodesnitch .ns-note,
+.nodesnitch footer {
+  padding: 16px;
+}
+
+.nodesnitch .ns-note {
+  border-bottom: 1px solid var(--ns-line);
+}
+
+.nodesnitch footer {
+  color: var(--ns-muted);
+  font-size: 12px;
+}
+
+.nodesnitch footer a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.nodesnitch button {
+  border: 0;
+  background: none;
+  color: var(--ns-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.nodesnitch .ns-link {
+  padding: 2px 0;
+  color: var(--ns-muted);
+  font-size: 12px;
+}
+
+.nodesnitch .ns-link:hover {
+  color: var(--ns-text);
+}
+
+.nodesnitch .ns-button {
+  justify-self: start;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--ns-hover);
+  font-size: 13px;
+}

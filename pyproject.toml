@@ -1,0 +1,53 @@
+[project]
+name = "nodesnitch"
+version = "0.1.0"
+description = "See what your ComfyUI custom nodes do on your computer: the sites they contact, the programs they run and the files they touch."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+classifiers = ["Operating System :: OS Independent"]
+
+[project.urls]
+Repository = "https://github.com/nytrek/nodesnitch"
+"Bug Tracker" = "https://github.com/nytrek/nodesnitch/issues"
+
+[tool.comfy]
+PublisherId = "nytrek"
+DisplayName = "NodeSnitch"
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 118
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "ANN401",  # audit events carry anything
+    "COM812", "CPY001", "D105", "D107", "D203", "D213", "ISC001",
+    "PLR0913", "PLR0917", "PLR2004", "SIM905",
+    "PTH",  # this runs for every file that ComfyUI opens, and pathlib is several times slower than os.path
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ALL"]
+
+[tool.ty.environment]
+python-version = "3.10"
+
+[tool.pytest]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["--import-mode=importlib", "--cov=nodesnitch", "--cov-report=term-missing:skip-covered"]
+
+[dependency-groups]
+dev = [
+    "aiohttp>=3.14.5",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+    "ty>=1.5.0",
+]
