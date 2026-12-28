@@ -14,7 +14,7 @@ NodeSnitch does. It adds a tab to the sidebar that says, for each extension and 
 - which sites it contacts and which programs it runs,
 - which files it reads, saves or deletes outside ComfyUI,
 - whether it opens your passwords, keys or browser cookies,
-- whether it installs Python packages, or changes ComfyUI or another extension,
+- whether it runs pip to install packages, or changes ComfyUI or another extension,
 - whether it loads a model file that runs code.
 
 It also remembers. When an update makes an extension do something it had never done, you see it marked as **New**.
@@ -27,7 +27,8 @@ git clone https://github.com/nytrek/nodesnitch
 ```
 
 Restart ComfyUI and open the whistle in the sidebar. There is nothing to configure and nothing else to install.
-It works with Python 3.10 or later, and has been tested with ComfyUI 0.50 on Linux, Windows and macOS.
+It works with Python 3.10 or later, and has been tested with ComfyUI 0.50 on Linux, macOS and Windows, including the
+portable version.
 
 ## What it points out
 
@@ -40,8 +41,8 @@ It works with Python 3.10 or later, and has been tested with ComfyUI 0.50 on Lin
 
 | | |
 |---|---|
-| **Serious** | Opens passwords, keys, cookies or wallets. Changes what runs when your computer starts. Runs a command that downloads code and runs it, hides what it does or installs itself. Loads a model file that runs code. |
-| **Worth a look** | Installs Python packages or uses `eval` or `exec`, which [ComfyUI's registry does not allow](https://docs.comfy.org/registry/standards). Removes packages. Changes files of ComfyUI or of another extension. Deletes files outside ComfyUI. Opens a port to your network. Contacts an address without a name. Loads compiled code. Does something new. |
+| **Serious** | Opens passwords, keys, cookies or wallets, or looks for them. Changes what runs when your computer starts. Runs a command that downloads code and runs it, hides what it does or installs itself. Loads a model file that runs code. |
+| **Worth a look** | Runs pip to install packages or uses `eval` or `exec`, which [ComfyUI's registry does not allow](https://docs.comfy.org/registry/standards). Removes packages. Changes files of ComfyUI or of another extension. Deletes files outside ComfyUI. Opens a port to your network. Contacts an address without a name. Loads compiled code. Does something new. |
 | **Ordinary** | Everything else: sites, programs and files outside ComfyUI. |
 
 These are facts, not accusations. Most extensions have a good reason for what they do, and you are the one who knows
@@ -53,6 +54,9 @@ NodeSnitch is not an antivirus or a sandbox. It blocks nothing, and these are it
 
 - **An extension written to hide from it can do it.** They share the same Python process, so it could use compiled code
   that Python does not know about, or change NodeSnitch's list.
+- **It does not see everything that compiled libraries do.** OpenCV or PyTorch can save a file and Python does not
+  announce it. When the Hugging Face library downloads a model, you see huggingface.co, but not the servers that send
+  the file.
 - **It sees that a program starts, not what the program does later.**
 - **It does not see the part of an extension that runs in your browser.**
 - **Some extensions may start before it does.** ComfyUI runs the startup scripts in the order of the folders. The tab
@@ -80,6 +84,9 @@ program, connect to a site. NodeSnitch listens to them and reads the call stack 
 That last part is most of the work. An extension acts through libraries, threads and tasks that everybody shares, and
 some replace a function of a library, so that the calls of all the others go through them. NodeSnitch follows each one
 to whoever asked for it, and there is [a test for every case](tests/test_who.py).
+
+Trying is not doing, so it checks that the file or the program is there before it says that somebody used it. It cannot
+check that with sites: "Contacted" means that the extension tried to connect.
 
 Watching costs between 2 and 20 millionths of a second per action, and ComfyUI takes the same time to start with and
 without it.

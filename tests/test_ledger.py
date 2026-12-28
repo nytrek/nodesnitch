@@ -23,6 +23,14 @@ def test_repeating_something_only_counts_it(tmp_path):
     assert (fact.count, fact.details) == (2, ["a.com:443", "a.com:80"])
 
 
+def test_a_very_long_detail_is_cut(tmp_path):
+    ledger = Ledger(str(tmp_path / "ledger.json"))
+    fact = ledger.note(ME, "program", "python", "Ran python", detail="python -c " + "x" * 50_000)
+    assert len(fact.details[0]) < 2_100
+    ledger.note(ME, "program", "python", "Ran python", detail="python -c " + "x" * 50_000)
+    assert len(fact.details) == 1
+
+
 def test_the_first_session_is_the_starting_point(tmp_path):
     ledger = Ledger(str(tmp_path / "ledger.json"))
     ledger.note(ME, "network", "a.com", "Contacted a.com")

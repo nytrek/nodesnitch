@@ -46,6 +46,7 @@ _MANAGER = "comfyui-manager"  # installing, updating and downloading is its job
 _LOOKUP_IS_RECENT = 5.0
 _REGISTRY_WRITE = 0x0002  # KEY_SET_VALUE
 _MAX_ERRORS = 20
+_MAX_PROGRAMS = 20  # in one command
 
 
 def _file_of(function: Any) -> str:
@@ -307,24 +308,30 @@ class Watcher:
         caller = self.stack.caller(_SUBPROCESS, _OS)
         if caller in _CURIOUS or caller.endswith(_FONTS):
             return
-        words = commands.split(command)
-        if not words:
+        programs, full = commands.split(command), commands.text(command)
+        if not programs:
             return
-        owner, full = self.stack.owner(), commands.hide_tokens(" ".join(words))
-        warning = rules.suspicious(full)
-        change = commands.changed_packages(words)
-        name, ran = commands.name(words), "Ran" if commands.is_there(words, folder, env) else "Tried to run"
-        if warning:
-            self._note(owner, "command", warning, f"{ran} a command that {warning}", 2, full)
-        elif change is not None:
-            level = 0 if owner.name == COMFYUI or owner.name.lower() == _MANAGER else 1
-            action, packages = change
-            names = ", ".join(packages) or "a list of packages"
-            self._note(owner, action, names, f"{ran} {name} to {action} {names}", level, full)
-        elif sys.argv and sys.argv[0] and sys.argv[0] in words and name == "python":
-            self._note(owner, "program", "ComfyUI", "Restarted ComfyUI", 0, full)
-        else:
-            self._note(owner, "program", name, f"{ran} {name}", 0, full)
+        owner, warning = self.stack.owner(), rules.suspicious(full)
+        for program in programs[: 1 if warning else _MAX_PROGRAMS]:
+            name = commands.name(program.words)
+            change = commands.changed_packages(program.words)
+            kind, target, what, level = "program", name, name, 0
+            if warning:
+                kind, target, what, level = "command", warning, f"a command that {warning}", 2
+            elif change is not None:
+                kind, packages = change
+                target = ", ".join(packages) or "a list of packages"
+                what = f"{name} to {kind} {target}"
+                level = 0 if owner.name == COMFYUI or owner.name.lower() == _MANAGER else 1
+            elif sys.argv and sys.argv[0] and sys.argv[0] in program.words and name == "python":
+                self._note(owner, "program", "ComfyUI", "Restarted ComfyUI", 0, full)
+                continue
+            if not program.sure:
+                ran = "May have run"
+            else:
+                ran = "Ran" if commands.is_there(program, folder, env) else "Tried to run"
+            # If it really runs another day, that is another fact
+            self._note(owner, kind, target if ran == "Ran" else f"{ran} {target}", f"{ran} {what}", level, full)
 
     # Network
 

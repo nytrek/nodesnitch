@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from nodesnitch import commands, rules
+from nodesnitch import rules
 from nodesnitch.places import Place, Places
 
 HOME = "C:/Users/me"
@@ -101,54 +101,6 @@ def test_commands(command, warning):
 )
 def test_what_a_model_file_uses(name, risky):
     assert rules.is_risky_import(*name.rsplit(".", 1)) is risky
-
-
-@pytest.mark.parametrize(
-    ("command", "change"),
-    [
-        ("/venv/bin/python -m pip install -U opencv-python numpy<2", ("install", ["opencv-python", "numpy<2"])),
-        ("pip install -r requirements.txt", ("install", [])),
-        ("uv pip install --index-url https://x torch", ("install", ["torch"])),
-        ("python -m pip uninstall -y photoshop", ("uninstall", ["photoshop"])),
-        ("pip3.12 install av", ("install", ["av"])),
-        ("python3 -m pip list", None),
-        ("npm install", None),
-        (["C:\\ComfyUI\\python_embeded\\python.exe", "-s", "-m", "pip", "install", "av"], ("install", ["av"])),
-    ],
-)
-def test_changed_packages(command, change):
-    assert commands.changed_packages(commands.split(command)) == change
-
-
-@pytest.mark.parametrize(
-    ("command", "name"),
-    [
-        (["/usr/bin/ffmpeg", "-version"], "ffmpeg"),
-        (["C:\\Program Files\\Git\\cmd\\git.EXE", "pull"], "git"),
-        (["/bin/sh", "-c", "nvidia-smi --query-gpu=name"], "nvidia-smi"),
-        (["python", "-m", "http.server"], "http.server"),
-        (["python3.12", "run.py"], "python"),
-        (["python", "-X", "utf8", "-I", "-m", "venv", "x"], "venv"),
-        (["python", "-mpip", "install", "x"], "pip"),
-        (["python"], "python"),
-    ],
-)
-def test_program_names(command, name):
-    assert commands.name(commands.split(command)) == name
-
-
-@pytest.mark.parametrize(
-    ("text", "hidden"),
-    [
-        ("git clone https://me:ghp_abcdefghijkl@github.com/a/b", "git clone https://me:•••@github.com/a/b"),
-        ("tool --api-key abc123 --size 3", "tool --api-key ••• --size 3"),
-        ("curl -H 'Authorization: Bearer abc.def' x", "curl -H 'Authorization: Bearer •••' x"),
-        ("login hf_AbCdEfGhIjKl", "login •••"),
-        ("ffmpeg -i keyboard.mp4", "ffmpeg -i keyboard.mp4"),
-    ],
-)
-def test_tokens_are_never_written_down(text, hidden):
-    assert commands.hide_tokens(text) == hidden
 
 
 @pytest.mark.skipif(os.name == "nt", reason="uses POSIX paths")

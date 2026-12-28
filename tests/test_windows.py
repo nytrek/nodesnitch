@@ -81,13 +81,41 @@ def test_who_a_source_file_belongs_to():
 
 
 @pytest.mark.parametrize(
-    ("command", "words"),
+    ("command", "found"),
     [
-        (r'"C:\Program Files\Git\cmd\git.exe" pull', [r"C:\Program Files\Git\cmd\git.exe", "pull"]),
-        ("cmd /c nvidia-smi -L", ["nvidia-smi", "-L"]),
-        (r"cmd.exe /C start C:\x.bat", ["start", r"C:\x.bat"]),
-        (["powershell", "-Command", "Get-Process"], ["powershell", "-Command", "Get-Process"]),
+        (r'"C:\Program Files\Git\cmd\git.exe" pull', [[r"C:\Program Files\Git\cmd\git.exe", "pull"]]),
+        ("cmd /c nvidia-smi -L", [["nvidia-smi", "-L"]]),
+        (r"cmd.exe /C start C:\x.bat", [["start", r"C:\x.bat"]]),
+        (r'call "C:\My Tools\x.exe" a', [[r"C:\My Tools\x.exe", "a"]]),
+        (["cmd", "/c", "pip", "install", "a"], [["pip", "install", "a"]]),
+        (["powershell", "-Command", "Get-Process"], [["powershell", "-Command", "Get-Process"]]),
+        (r"set PATH=C:\a;%PATH% && pip install b", [["pip", "install", "b"]]),
+        (r"C:\dir(x86)\tool.exe a", [[r"C:\dir(x86)\tool.exe", "a"]]),
+        (r"cd /d D:\Joe's && git pull", [["git", "pull"]]),
+        (r"if exist x (rd /s/q x) else (md x)", [["rd", "/s/q", "x"], ["md", "x"]]),
+        # This is how Python wraps a command for the shell
+        (
+            r'C:\Windows\system32\cmd.exe /c ""C:\My ComfyUI\python.exe" -m pip install "a b" > x.txt"',
+            [[r"C:\My ComfyUI\python.exe", "-m", "pip", "install", "a b"]],
+        ),
     ],
 )
-def test_commands(command, words):
-    assert commands.split(command) == words
+def test_commands(command, found):
+    assert [program.words for program in commands.split(command)] == found
+
+
+def test_what_is_part_of_the_shell():
+    assert commands.is_there(commands.Program(["RD", "/s/q", "x"]))
+    assert commands.is_there(commands.Program(["start", "https://x"]))
+
+
+def test_a_program_after_going_to_its_folder(monkeypatch):
+    monkeypatch.setattr(commands.shutil, "which", lambda file, **_: file if file == r"C:\tools\run.bat" else None)
+    assert commands.is_there(commands.split(r"cd C:\tools && run.bat")[0])
+    assert not commands.is_there(commands.split("run.bat")[0])
+
+
+def test_the_text_of_a_command():
+    wrapped = r'C:\Windows\system32\cmd.exe /c "cd C:\x && pip install a"'
+    assert commands.text(wrapped) == r"cd C:\x && pip install a"
+    assert commands.text(["ffmpeg", "-i", "my video.mp4"]) == 'ffmpeg -i "my video.mp4"'

@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 # Raise it when the rules change, so that facts which were not looked for before do not pass for new behaviour.
 FORMAT = 1
 _MAX_DETAILS = 5
+_MAX_DETAIL_LENGTH = 2_000
 _MAX_FACTS = 5_000
 _SAVE_COUNTS_EVERY = 30.0
 
@@ -105,6 +106,8 @@ class Ledger:
 
     @staticmethod
     def _add_detail(fact: Fact, detail: str) -> None:
+        if len(detail) > _MAX_DETAIL_LENGTH:
+            detail = f"{detail[:_MAX_DETAIL_LENGTH]}…"
         if detail and detail not in fact.details and len(fact.details) < _MAX_DETAILS:
             fact.details.append(detail)
 
