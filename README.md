@@ -19,6 +19,8 @@ NodeSnitch does. It adds a tab to the sidebar that says, for each extension and 
 
 It also remembers. When an update makes an extension do something it had never done, you see it marked as **New**.
 
+To see what it finds, read [what 44 popular extensions do on your computer](docs/what-44-extensions-do.md).
+
 ## Install
 
 ```
@@ -48,8 +50,8 @@ portable version.
 These are facts, not accusations. Most extensions have a good reason for what they do, and you are the one who knows
 whether you asked for it.
 
-Expect a quiet list. In a test that ran more than 2,000 nodes of 44 popular extensions, 17 of the extensions did nothing
-outside ComfyUI, 3 ran pip by themselves, and none did anything serious.
+Expect a quiet list. In [a test](docs/what-44-extensions-do.md) that ran more than 2,000 nodes of 44 popular extensions,
+17 of the extensions did nothing outside ComfyUI, 3 ran pip by themselves, and none did anything serious.
 
 ## What it cannot see
 
