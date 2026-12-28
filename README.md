@@ -90,6 +90,10 @@ That last part is most of the work. An extension acts through libraries, threads
 some replace a function of a library, so that the calls of all the others go through them. NodeSnitch follows each one
 to whoever asked for it, says which library did it, and there is [a test for every case](tests/test_who.py).
 
+To know who started a task or a thread, it wraps three functions of Python: `BaseEventLoop.create_task`,
+`ThreadPoolExecutor.submit` and, before Python 3.12, `threading._start_new_thread`. They still do the same, and NodeSnitch
+remembers who called them. It does not replace anything else in Python, in ComfyUI or in other extensions.
+
 Trying is not doing, so it checks that the file or the program is there before it says that somebody used it. It cannot
 check that with sites: "Contacted" means that the extension tried to connect.
 
